@@ -1,38 +1,22 @@
-# Day 2 – Linux Users, Groups and Permissions
+# AWS DevOps – Day 1 to Day 11 Notes
 
-## Topics recorded
-- Creating users and groups; group membership.
-- `chmod`, ownership, and Access Control Lists (ACLs).
-- Shared directory permissions.
+This folder contains study notes prepared from the saved AWS DevOps progress and daily practice documents.
 
-## Command reference
-```bash
-sudo groupadd developers
-sudo useradd -m raju
-sudo usermod -aG developers raju
-id raju
-ls -ld /project
-chmod 770 /project
-getfacl /project
-```
+## Contents
+- [Day01-Linux-Basics](./Day01-Linux-Basics/README.md)
+- [Day02-Users-Permissions](./Day02-Users-Permissions/README.md)
+- [Day03-Linux-Networking](./Day03-Linux-Networking/README.md)
+- [Day04-Processes-Services](./Day04-Processes-Services/README.md)
+- [Day05-Storage-Nginx-VPC](./Day05-Storage-Nginx-VPC/README.md)
+- [Day06-Bash-Scripting](./Day06-Bash-Scripting/README.md)
+- [Day07-Bash-Automation](./Day07-Bash-Automation/README.md)
+- [Day08-Bash-Loops](./Day08-Bash-Loops/README.md)
+- [Day09-Bash-Python-Conditions](./Day09-Bash-Python-Conditions/README.md)
+- [Day10-Python-Functions](./Day10-Python-Functions/README.md)
+- [Day11-Bash-Automation](./Day11-Bash-Automation/README.md)
 
-## Permission reference
-| Number | Permission |
-|---:|---|
-| 0 | none |
-| 1 | execute |
-| 2 | write |
-| 3 | write + execute |
-| 4 | read |
-| 5 | read + execute |
-| 6 | read + write |
-| 7 | read + write + execute |
-
-`770` gives owner and group read/write/execute, and gives others no permissions. `usermod -aG` appends a supplementary group without replacing existing supplementary groups.
-
-## Evidence note
-Earlier practice included a `developers` group, `/project` directory permissions, and ACL practice. Exact terminal output was not retained in the summary. Add a fresh output after rerunning.
-
-## Interview practice
-**Q: Why use a group?**
-A: A group lets an administrator assign shared access to multiple users more efficiently.
+## Accuracy and evidence notes
+- Days 1–7 are summarized at the level preserved in the progress document. Their original full terminal transcripts were not present in that source, so no exact outputs have been invented.
+- Day 8 includes the recorded observation: Nginx and SSH running, Docker stopped; 3 total services, 2 running, 1 stopped. Service state is environment-dependent.
+- Day 9–11 include the practical examples, expected outputs, explanations and interview revision from the saved daily notes.
+- Sample/expected outputs are labeled as such and should not be represented as a fresh run on another machine.
