@@ -1,0 +1,626 @@
+# Day 17 – AWS Application Load Balancer (ALB) Practical
+
+## 1. Objective
+
+The objective of this practical is to create an internet-facing Application Load Balancer (ALB) and distribute incoming HTTP traffic across two EC2 instances using a Target Group.
+
+In this practical, I configured:
+- Two Ubuntu EC2 instances.
+- Nginx web server on both instances.
+- An Application Load Balancer.
+- A Target Group.
+- ALB and EC2 Security Groups.
+- An HTTP listener on port 80.
+- Health checks for both EC2 instances.
+
+---
+
+## 2. Architecture
+
+```text
+                       INTERNET
+                          |
+                          |
+                          v
+              Application Load Balancer
+                    Day17-ALB
+                    HTTP : 80
+                          |
+                          v
+                      Listener
+                    HTTP : 80
+                          |
+                          v
+                     Target Group
+                    Day17-ALB-TG
+                      /       \
+                     /         \
+                    v           v
+              EC2 Instance 1  EC2 Instance 2
+                 Ubuntu          Ubuntu
+                 Nginx           Nginx
+                    |              |
+                    v              v
+               Web Page 1      Web Page 2
+```
+
+---
+
+## 3. AWS Resources and Configuration
+
+| AWS Resource | Configuration |
+|---|---|
+| AWS Region | ap-south-1 (Mumbai) |
+| VPC Name | My-vpc1 |
+| VPC CIDR | 10.0.0.0/16 |
+| Availability Zone 1 | ap-south-1a |
+| Availability Zone 2 | ap-south-1b |
+| Load Balancer | Day17-ALB |
+| Target Group | Day17-ALB-TG |
+| ALB Security Group | Day17-ALB-SG |
+| Listener Protocol | HTTP |
+| Listener Port | 80 |
+| Target Protocol | HTTP |
+| Target Port | 80 |
+| Target Type | Instances |
+| Health Check Path | / |
+| Scheme | Internet-facing |
+| IP Address Type | IPv4 |
+
+### Subnet configuration
+
+- Existing public subnet in ap-south-1a.
+- Created another public subnet named Public1-subnet-alb in ap-south-1b.
+- Associated the public subnets with the Public-RT route table.
+- Public route table had a default route to the Internet Gateway.
+
+Important: A subnet's name does not determine whether it is public or private. Its route-table configuration determines its routing.
+
+---
+
+## 4. Step-by-Step Practical Implementation
+
+### Step 1: Create Two EC2 Instances
+
+Created two Ubuntu EC2 instances in the same VPC and selected different Availability Zones.
+
+Both instances were configured to run Nginx.
+
+### Step 2: Install Nginx
+
+Connected to the first EC2 instance using SSH.
+
+Updated Ubuntu packages:
+
+```bash
+sudo apt update
+```
+
+Installed Nginx:
+
+```bash
+sudo apt install nginx -y
+```
+
+Started Nginx:
+
+```bash
+sudo systemctl start nginx
+```
+
+Enabled Nginx at system startup:
+
+```bash
+sudo systemctl enable nginx
+```
+
+Checked Nginx status:
+
+```bash
+sudo systemctl status nginx
+```
+
+Illustrative expected output:
+
+```text
+Active: active (running)
+```
+
+Repeated the same installation and configuration on the second EC2 instance.
+
+### Step 3: Configure Different Web Pages
+
+Configured a different web page on each EC2 instance to identify which instance served a request.
+
+**EC2 Instance 1:**
+
+```bash
+echo "Welcome to EC2 Instance 1 - ALB Practical" | sudo tee /var/www/html/index.html
+```
+
+**EC2 Instance 2:**
+
+```bash
+echo "Welcome to EC2 Instance 2 - ALB Practical" | sudo tee /var/www/html/index.html
+```
+
+### Observed Output – Instance 1
+
+```text
+Welcome to EC2 Instance 1 - ALB Practical
+```
+
+### Observed Output – Instance 2
+
+```text
+Welcome to EC2 Instance 2 - ALB Practical
+```
+
+Both instance web pages were opened successfully in the browser.
+
+### Step 4: Create a Target Group
+
+Created a target group with the following configuration:
+
+| Setting | Value |
+|---|---|
+| Target Group Name | Day17-ALB-TG |
+| Target Type | Instances |
+| Protocol | HTTP |
+| Port | 80 |
+| VPC | My-vpc1 |
+| Health Check Protocol | HTTP |
+| Health Check Path | / |
+
+Registered both EC2 instances in the target group.
+
+The target group is responsible for maintaining the registered targets and performing health checks.
+
+### Step 5: Configure Security Groups
+
+Created a security group named:
+
+`Day17-ALB-SG`
+
+**ALB Security Group – Inbound Rule**
+
+| Type | Protocol | Port | Source |
+|---|---|---|---|
+| HTTP | TCP | 80 | 0.0.0.0/0 |
+
+This allows incoming HTTP requests from the internet.
+
+**EC2 Security Group – Inbound Rule**
+
+| Type | Protocol | Port | Source |
+|---|---|---|---|
+| HTTP | TCP | 80 | Day17-ALB-SG |
+
+This allows HTTP requests from the ALB security group to reach the EC2 instances.
+
+The existing SSH access rules were retained for administration.
+
+### Step 6: Create Application Load Balancer
+
+Created an Application Load Balancer with these settings:
+
+| Setting | Value |
+|---|---|
+| Name | Day17-ALB |
+| Scheme | Internet-facing |
+| IP Address Type | IPv4 |
+| VPC | My-vpc1 |
+| Availability Zones | ap-south-1a and ap-south-1b |
+| Subnets | Two public subnets |
+| Security Group | Day17-ALB-SG |
+| Listener | HTTP:80 |
+| Default Action | Forward to Day17-ALB-TG |
+
+Selected both public subnets so that the load balancer could operate across two Availability Zones.
+
+### Step 7: Configure Listener
+
+Configured an HTTP listener on port 80.
+
+The listener receives incoming HTTP requests and forwards them to the configured target group.
+
+```text
+Protocol: HTTP
+Port: 80
+Default Action: Forward
+Target Group: Day17-ALB-TG
+```
+
+### Step 8: Verify Target Group Health
+
+Opened the Target Group and checked the registered EC2 instances.
+
+**Observed AWS Console Output:**
+
+```text
+Total Targets: 2
+Healthy:       2
+Unhealthy:     0
+```
+
+Both EC2 instances showed Healthy status.
+
+This confirmed that the ALB health checks were successful for both registered targets.
+
+### Step 9: Access ALB DNS Name
+
+After the ALB became available, copied its DNS name.
+
+**ALB DNS Name used:**
+
+```text
+day17-alb-1962086136.ap-south-1.elb.amazonaws.com
+```
+
+Opened the DNS name in the browser using HTTP.
+
+**Observed Browser Output:**
+
+```text
+Welcome to EC2 Instance 1 - ALB Practical
+```
+
+The application was successfully accessible through the ALB DNS name.
+
+Note: Both targets were Healthy, but repeated requests did not conclusively demonstrate traffic distribution between both EC2 instances. Therefore, traffic distribution was not recorded as a verified result.
+
+---
+
+## 5. Important Linux Commands and Outputs
+
+### Check Nginx Service
+
+```bash
+sudo systemctl status nginx
+```
+
+Illustrative expected output:
+
+```text
+Active: active (running)
+```
+
+### Check Local Application
+
+```bash
+curl http://localhost
+```
+
+Illustrative expected output on Instance 1:
+
+```text
+Welcome to EC2 Instance 1 - ALB Practical
+```
+
+Illustrative expected output on Instance 2:
+
+```text
+Welcome to EC2 Instance 2 - ALB Practical
+```
+
+### Check HTTP Response Headers
+
+```bash
+curl -I http://localhost
+```
+
+Illustrative expected output:
+
+```text
+HTTP/1.1 200 OK
+Server: nginx
+Content-Type: text/html
+```
+
+These Linux outputs are examples of expected results, not separately recorded screenshots from the practical.
+
+---
+
+## 6. Important ALB Concepts
+
+### What is an Application Load Balancer?
+
+An Application Load Balancer distributes incoming application traffic across multiple targets, such as EC2 instances.
+
+It operates at Layer 7 of the OSI model.
+
+### What is a Listener?
+
+A listener checks for incoming connection requests using a configured protocol and port.
+
+For example:
+
+```text
+HTTP : 80
+HTTPS : 443
+```
+
+In our practical, we configured HTTP on port 80.
+
+### What is a Target Group?
+
+A Target Group is a collection of registered targets, such as EC2 instances.
+
+The ALB forwards requests to the registered targets according to its listener rules and routing behavior.
+
+### What is a Health Check?
+
+A health check verifies whether a registered target is available to receive traffic.
+
+In our practical:
+
+```text
+Protocol: HTTP
+Port: Traffic port (80)
+Path: /
+```
+
+### What happens when a target becomes unhealthy?
+
+When a target becomes unhealthy, the ALB normally stops routing requests to that target and uses healthy targets where available.
+
+When the target passes its health checks again, it becomes eligible to receive traffic.
+
+### What is Path-Based Routing?
+
+Path-based routing forwards requests to different target groups based on the URL path.
+
+Examples:
+
+```text
+/login
+/payment
+/products
+```
+
+For example, login requests can be sent to one target group and payment requests to another target group.
+
+---
+
+## 7. Difference Between ALB and NLB
+
+| Feature | ALB | NLB |
+|---|---|---|
+| OSI Layer | Layer 7 | Layer 4 |
+| Protocols | HTTP, HTTPS | TCP, UDP, TLS |
+| Routing | Application-level | Network-level |
+| Common Use | Web applications | High-performance network traffic |
+| Routing Features | Path-based and host-based | Network-level routing |
+
+---
+
+## 8. Troubleshooting Scenarios
+
+### Scenario 1: Target Group Shows Unhealthy
+
+**Problem:** EC2 instances are registered, but their status shows Unhealthy.
+
+**Troubleshooting steps:**
+
+1. Check whether EC2 instances are registered in the correct target group.
+2. Check the EC2 security group.
+3. Verify that HTTP port 80 allows traffic from the ALB security group.
+4. Check the ALB security group's inbound HTTP rule.
+5. Verify that Nginx is running.
+6. Verify the target group protocol and port.
+7. Check the health check path and success codes.
+8. Test the application locally.
+
+Useful commands:
+
+```bash
+sudo systemctl status nginx
+```
+
+```bash
+curl http://localhost
+```
+
+```bash
+curl -I http://localhost
+```
+
+### Scenario 2: ALB DNS Name Is Not Opening
+
+**Troubleshooting steps:**
+
+1. Check the ALB state.
+2. Verify that the ALB is internet-facing.
+3. Check the selected subnets.
+4. Verify the ALB security group inbound rule.
+5. Check the listener configuration.
+6. Check the target group health.
+
+### Scenario 3: Both Targets Become Unhealthy
+
+If both targets become unhealthy, I would investigate:
+
+1. Target group configuration.
+2. EC2 security groups.
+3. ALB security group.
+4. Nginx service status.
+5. Application availability.
+6. Health check path and port.
+
+### Scenario 4: One EC2 Instance Becomes Unhealthy
+
+The ALB does not stop or terminate the EC2 instance.
+
+It stops routing normal requests to the unhealthy target and routes traffic to healthy targets, if available.
+
+I would investigate the unhealthy EC2 instance and check its application and health check configuration.
+
+---
+
+## 9. Interview Questions and Answers
+
+### Q1. What is an Application Load Balancer?
+
+**Answer:**
+
+An Application Load Balancer distributes incoming application traffic across multiple targets. It works at Layer 7 of the OSI model.
+
+### Q2. Why did you choose ALB for this practical?
+
+**Answer:**
+
+I chose ALB because it supports HTTP and HTTPS traffic and provides application-level routing, such as path-based routing. It can distribute traffic across multiple EC2 instances.
+
+### Q3. What is a Target Group?
+
+**Answer:**
+
+A Target Group is a collection of registered targets, such as EC2 instances. The ALB forwards incoming requests to healthy registered targets.
+
+### Q4. What is a Listener?
+
+**Answer:**
+
+A listener checks incoming connection requests on a configured protocol and port. In our practical, we configured an HTTP listener on port 80.
+
+### Q5. What is a Health Check?
+
+**Answer:**
+
+A health check verifies whether the registered EC2 instances are available to receive traffic. In our practical, we configured an HTTP health check using the root path `/`.
+
+### Q6. What happens when one target becomes unhealthy?
+
+**Answer:**
+
+The ALB stops routing normal requests to the unhealthy target and routes requests to healthy targets, if available. When the target becomes healthy again, it can receive traffic.
+
+### Q7. Does the ALB stop an unhealthy EC2 instance?
+
+**Answer:**
+
+No. The ALB does not stop or terminate the EC2 instance. It only changes how traffic is routed.
+
+### Q8. What happens if both targets become unhealthy?
+
+**Answer:**
+
+The ALB has no healthy target available for normal routing. I would check the target group, security groups, Nginx service, application, ports, and health check configuration.
+
+### Q9. What is the difference between ALB and NLB?
+
+**Answer:**
+
+ALB works at Layer 7 and supports application-level routing. NLB works at Layer 4 and handles network-level traffic such as TCP and UDP.
+
+### Q10. How do you troubleshoot an ALB target health issue?
+
+**Answer:**
+
+First, I check the target group's health status and reason. Then I verify the EC2 security group, ALB security group, Nginx service, target port, and health check path.
+
+### Q11. Does the ALB always send traffic to the first registered EC2 instance?
+
+**Answer:**
+
+No. The ALB does not give preference to the first registered instance. Its traffic distribution depends on the configured routing behavior and settings.
+
+### Q12. Why do we configure two Availability Zones?
+
+**Answer:**
+
+We configure multiple Availability Zones to improve availability and reduce the impact of a single Availability Zone failure.
+
+### Q13. Why do we use a separate security group for the ALB?
+
+**Answer:**
+
+We use a separate security group to control incoming traffic to the load balancer. We can allow HTTP traffic from the internet to the ALB and allow traffic from the ALB security group to the EC2 instances.
+
+### Q14. What is the purpose of a Target Group Health Check?
+
+**Answer:**
+
+It checks whether the registered targets are healthy and available to receive requests.
+
+### Q15. Can we use HTTPS with an Application Load Balancer?
+
+**Answer:**
+
+Yes. An Application Load Balancer supports HTTPS listeners. We can configure an SSL/TLS certificate using AWS Certificate Manager.
+
+---
+
+## 10. Practical Results
+
+Successfully completed the following tasks:
+
+- Created two Ubuntu EC2 instances.
+- Installed and configured Nginx on both instances.
+- Created different web pages on both EC2 instances.
+- Created the Target Group.
+- Registered two EC2 instances.
+- Configured the ALB security group.
+- Updated EC2 security groups to allow traffic from the ALB security group.
+- Created an internet-facing Application Load Balancer.
+- Selected two public subnets in different Availability Zones.
+- Configured an HTTP listener on port 80.
+- Verified both targets showed Healthy status.
+- Accessed the application using the ALB DNS name.
+
+### Final Observed Output
+
+```text
+Application Load Balancer: Day17-ALB
+
+Target Group: Day17-ALB-TG
+
+Total Targets: 2
+Healthy Targets: 2
+Unhealthy Targets: 0
+
+ALB DNS:
+day17-alb-1962086136.ap-south-1.elb.amazonaws.com
+
+Browser Result:
+Welcome to EC2 Instance 1 - ALB Practical
+```
+
+---
+
+## 11. AWS Resource Cleanup
+
+After completing the practical, I deleted the Day 17 AWS resources.
+
+Cleaning up unused AWS resources helps avoid unnecessary charges.
+
+Typical cleanup order:
+
+1. Delete the Application Load Balancer.
+2. Delete the Target Group after the ALB is deleted.
+3. Remove the ALB security group from EC2 instances before deleting the security group.
+4. Stop or terminate EC2 instances if they are no longer required.
+5. Release unused Elastic IP addresses, if any.
+6. Check the AWS console to confirm that no unwanted billable resources remain.
+
+---
+
+## 12. What I Learned
+
+Through this practical, I learned:
+
+- How an Application Load Balancer works.
+- How to create and configure an ALB.
+- How to create a Target Group.
+- How to register EC2 instances.
+- How to configure ALB listeners.
+- How to configure security groups for ALB and EC2.
+- How health checks work.
+- How to troubleshoot unhealthy targets.
+- The difference between ALB and NLB.
+- How to access an application using an ALB DNS name.
+
+---
+
+
+
